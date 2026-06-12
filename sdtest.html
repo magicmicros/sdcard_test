@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sdtest.py — SD Card Capacity &amp; Speed Tester</title>
+<style>
+  :root {
+    --primary: #1a5276;
+    --accent: #2e86c1;
+    --bg: #fdfdfd;
+    --code-bg: #f4f6f9;
+    --border: #d5dbdb;
+    --text: #2c3e50;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: var(--text); background: var(--bg); line-height: 1.6; }
+
+  /* Cover page */
+  .cover { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; background: linear-gradient(135deg, var(--primary), var(--accent)); color: #fff; text-align: center; page-break-after: always; padding: 2rem; }
+  .cover h1 { font-size: 2.8rem; margin-bottom: 0.5rem; }
+  .cover h2 { font-size: 1.4rem; font-weight: 400; opacity: 0.9; margin-bottom: 2rem; }
+  .cover .meta { font-size: 0.95rem; opacity: 0.75; }
+  .cover .logo { font-size: 4rem; margin-bottom: 1.5rem; }
+
+  /* Main content */
+  .content { max-width: 900px; margin: 0 auto; padding: 2rem 2.5rem 4rem; }
+
+  h1 { font-size: 1.8rem; color: var(--primary); border-bottom: 2px solid var(--accent); padding-bottom: 0.4rem; margin: 2.5rem 0 1rem; }
+  h2 { font-size: 1.35rem; color: var(--primary); margin: 2rem 0 0.8rem; }
+  h3 { font-size: 1.1rem; color: var(--accent); margin: 1.5rem 0 0.5rem; }
+
+  p, li { margin-bottom: 0.5rem; }
+  ul, ol { padding-left: 1.5rem; }
+
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+  th, td { border: 1px solid var(--border); padding: 0.55rem 0.75rem; text-align: left; vertical-align: top; }
+  th { background: var(--primary); color: #fff; font-weight: 600; }
+  tr:nth-child(even) { background: #f8f9fa; }
+
+  code { font-family: 'SF Mono', 'Consolas', 'Menlo', monospace; font-size: 0.88em; background: var(--code-bg); padding: 0.15rem 0.35rem; border-radius: 3px; }
+  pre { background: var(--code-bg); padding: 1rem; border-radius: 5px; overflow-x: auto; margin: 0.8rem 0 1.2rem; }
+  pre code { background: none; padding: 0; }
+
+  .note { background: #eaf2f8; border-left: 4px solid var(--accent); padding: 0.8rem 1rem; margin: 1rem 0; border-radius: 0 4px 4px 0; }
+  .warn { background: #fef9e7; border-left: 4px solid #f39c12; padding: 0.8rem 1rem; margin: 1rem 0; border-radius: 0 4px 4px 0; }
+
+  /* TOC */
+  .toc { background: #f4f6f9; border: 1px solid var(--border); border-radius: 6px; padding: 1.5rem 2rem; margin: 1.5rem 0 2rem; }
+  .toc h2 { margin-top: 0; border: none; }
+  .toc ol { counter-reset: toc-counter; list-style: none; padding-left: 0; }
+  .toc li { counter-increment: toc-counter; margin-bottom: 0.3rem; }
+  .toc li::before { content: counter(toc-counter) ". "; font-weight: 600; color: var(--accent); }
+  .toc a { color: var(--accent); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="logo">💾</div>
+  <h1>sdtest.py</h1>
+  <h2>SD Card Capacity &amp; Speed Tester — and Counterfeit Detector</h2>
+  <div class="meta">
+    macOS · Python&nbsp;3 (standard library only)<br>
+    Documentation · June&nbsp;2026
+  </div>
+</div>
+
+<div class="content">
+
+  <div class="toc">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#overview">Overview</a></li>
+      <li><a href="#what">What it tests</a></li>
+      <li><a href="#features">Key features</a></li>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#verdicts">Verdicts &amp; results</a></li>
+      <li><a href="#usage">Usage &amp; options</a></li>
+      <li><a href="#examples">Examples</a></li>
+      <li><a href="#safety">Safety model</a></li>
+      <li><a href="#requirements">Requirements &amp; notes</a></li>
+    </ol>
+  </div>
+
+  <h1 id="overview">1. Overview</h1>
+  <p><code>sdtest.py</code> is a single-file, dependency-free Python&nbsp;3 tool for
+  <strong>macOS</strong> that tests an SD card (or any removable disk) for two things:</p>
+  <ul>
+    <li><strong>Real usable capacity</strong> — does the card actually hold what it claims?
+    This is the primary purpose: detecting <em>counterfeit</em> cards that report a large
+    size but contain only a fraction of real flash.</li>
+    <li><strong>Approximate write and read speed</strong> — representative sequential
+    throughput, measured directly against the raw device.</li>
+  </ul>
+  <p>It writes a known, self-identifying pattern to the card and reads it back to verify it.
+  Because the only reliable way to expose a fake is to actually store data and confirm it
+  comes back intact, the test is <strong>destructive</strong>.</p>
+
+  <div class="warn">
+    <strong>Destructive.</strong> Running <code>sdtest.py</code> erases the entire target
+    disk, including its partition table. All existing data is lost. The tool requires you
+    to type an explicit confirmation before it writes anything.
+  </div>
+
+  <h1 id="what">2. What it tests</h1>
+  <table>
+    <tr><th>Property</th><th>What it answers</th></tr>
+    <tr><td>Real capacity</td><td>How many bytes the card can actually store and read back,
+      compared with the advertised size.</td></tr>
+    <tr><td>Counterfeit type</td><td>Whether a fake card silently <em>discards</em> writes
+      above its real size, or <em>wraps</em> (aliases) high addresses onto low storage and
+      corrupts data.</td></tr>
+    <tr><td>Write speed</td><td>Approximate sequential write throughput (MB/s).</td></tr>
+    <tr><td>Read speed</td><td>Approximate sequential read throughput (MB/s). On a genuine
+      card this is typically faster than the write speed.</td></tr>
+    <tr><td>Basic health</td><td>Whether the card responds at all — a dead, write-protected,
+      or unreadable card is reported instead of crashing.</td></tr>
+  </table>
+
+  <div class="note">
+    <strong>Why speed matters for fakes too.</strong> Counterfeits often pair fast writes
+    with abnormally slow or failing reads. A genuine card reads at least as fast as it
+    writes; a card that writes quickly but reads at a crawl is a red flag.
+  </div>
+
+  <h1 id="features">3. Key features</h1>
+  <ul>
+    <li><strong>Fast capacity probe (default).</strong> Finds the real capacity with only
+      about <em>log₂(N)</em> small writes — seconds, not minutes — and pins the boundary
+      exactly to one 4&nbsp;MiB block.</li>
+    <li><strong>Counterfeit classification.</strong> Distinguishes genuine, discard-type
+      fake, wrap/aliasing fake, and dead cards.</li>
+    <li><strong>REAL vs advertised reporting.</strong> States the true capacity, the
+      advertised capacity, and the percentage that is real.</li>
+    <li><strong>Tamper-proof verification.</strong> Every test block is stamped with its own
+      address plus a random per-run nonce, so leftover data, zeros, or aliased reads can
+      never be mistaken for a genuine result.</li>
+    <li><strong>Exhaustive mode.</strong> <code>--full</code> writes and verifies every byte
+      of the card — the slow gold standard.</li>
+    <li><strong>Removable-only safety.</strong> Confirms the target is a removable / SD card
+      and refuses system disks, the boot disk, and partitions.</li>
+    <li><strong>Robust raw I/O.</strong> Issues all device I/O in 128&nbsp;KiB chunks to stay
+      within the macOS raw-device transfer limit, and treats a device timeout as a reported
+      failure rather than a crash.</li>
+    <li><strong>No dependencies.</strong> Pure Python&nbsp;3 standard library; a companion
+      unit-test suite validates the engine against simulated cards.</li>
+  </ul>
+
+  <h1 id="how">4. How it works</h1>
+
+  <h3>Self-identifying blocks</h3>
+  <p>The card is treated as a sequence of 4&nbsp;MiB blocks. Each block written carries a
+  24-byte header — a magic marker, the block's own byte offset, and a random
+  <strong>nonce</strong> generated once per run — followed by a fixed random body. A block
+  only counts as "verified" if, on read-back, the magic, offset, and nonce all match what
+  this run wrote at exactly that address.</p>
+
+  <h3>The fast capacity probe (default mode)</h3>
+  <ol>
+    <li><strong>Sanity.</strong> Block&nbsp;0 is written and read back. If that fails, the
+      card is dead / write-protected and the tool stops.</li>
+    <li><strong>Logarithmic sweep.</strong> Stamped blocks are written at offsets
+      <code>0, 1, 2, 4, 8, …</code> up to the last block, then all read back. This is a
+      handful of writes regardless of card size.</li>
+    <li><strong>Classification.</strong> The pass/fail pattern reveals the card type:
+      a probe that reads back data stamped for a <em>different</em> offset means
+      <em>aliasing</em>; a clean prefix of passes followed by failures means
+      <em>discard</em>; all-pass means <em>genuine</em>.</li>
+    <li><strong>Binary search.</strong> For a discard fake, the exact real-capacity boundary
+      is located by bisecting between the last good and first bad block — a few more small
+      writes pin it to within one 4&nbsp;MiB block.</li>
+    <li><strong>Speed burst.</strong> A short contiguous 256&nbsp;MiB write + read inside the
+      usable region produces the reported write/read speeds.</li>
+  </ol>
+
+  <h3>Exhaustive verify (<code>--full</code>)</h3>
+  <p>Instead of probing, every block of the whole card is written and then read back and
+  verified in order. The first block that fails verification marks the real capacity. This
+  is much slower but checks every byte, catching scattered bad blocks a probe could skip.</p>
+
+  <div class="note">
+    <strong>Counterfeit mechanics.</strong> A "32&nbsp;GB" fake is often a small chip (say
+    4&nbsp;GB) reprogrammed to report a large size. Writes past the real size are either
+    thrown away (<em>discard</em>) or wrapped back onto the real flash (<em>wrap</em>),
+    overwriting earlier data. Both make high addresses read back the wrong stamp, which is
+    exactly what the probe detects.
+  </div>
+
+  <h1 id="verdicts">5. Verdicts &amp; results</h1>
+  <p>Every run prints the advertised capacity, the REAL capacity, the speeds, and a verdict.
+  The four outcomes and their process exit codes:</p>
+  <table>
+    <tr><th>Verdict</th><th>Meaning</th><th>Exit code</th></tr>
+    <tr><td><strong>genuine</strong></td><td>Every probe verified; real capacity equals the
+      advertised size.</td><td>0</td></tr>
+    <tr><td><strong>discard</strong></td><td>Counterfeit: writes above the real size are
+      silently lost. The report shows the true usable size and how much is fake.</td>
+      <td>2</td></tr>
+    <tr><td><strong>wrap / aliasing</strong></td><td>Counterfeit: high addresses overwrite
+      low storage, corrupting data even within the real size. Reported as unsafe; exact size
+      is indeterminate.</td><td>2</td></tr>
+    <tr><td><strong>dead</strong></td><td>The card did not store/return data at block&nbsp;0 —
+      dead, write-protected, or unreadable.</td><td>1</td></tr>
+  </table>
+
+  <p>Example result block for a counterfeit (discard) card:</p>
+  <pre><code>============================================================
+  RESULTS  (fast capacity probe)
+============================================================
+  Advertised capacity : 63.86 GB
+  REAL capacity       : 4.18 GB   (6% of advertised)
+  &gt;&gt;&gt; COUNTERFEIT (discard): writes above 4.18 GB are silently lost.
+      59.68 GB of the advertised size is fake.
+  Write / Read speed  : 9.9 MB/s / 68.5 MB/s
+============================================================
+
+  FAIL — counterfeit: real 4.18 GB vs 63.86 GB advertised.</code></pre>
+
+  <h1 id="usage">6. Usage &amp; options</h1>
+  <pre><code>sudo ./sdtest.py &lt;disk&gt; [options]</code></pre>
+  <p>The <code>&lt;disk&gt;</code> argument is the whole-disk identifier, given as
+  <code>disk6</code>, <code>/dev/disk6</code>, or <code>/dev/rdisk6</code>. Use
+  <code>diskutil list</code> to find it.</p>
+
+  <table>
+    <tr><th>Option</th><th>Description</th></tr>
+    <tr><td><code>disk</code> <em>(required)</em></td><td>Whole-disk identifier of the card to
+      test, e.g. <code>disk6</code>.</td></tr>
+    <tr><td><code>--full</code></td><td>Exhaustive mode: write and verify every byte of the
+      whole card (slow gold standard). Without it, the fast logarithmic capacity probe is
+      used.</td></tr>
+    <tr><td><code>-y</code>, <code>--yes</code></td><td>Skip the interactive
+      "type ERASE diskN" confirmation. Use only in scripts where you are certain of the
+      target.</td></tr>
+    <tr><td><code>-h</code>, <code>--help</code></td><td>Show usage and exit.</td></tr>
+  </table>
+
+  <div class="warn">
+    <strong>Run with <code>sudo</code>.</strong> Opening the raw device requires root.
+    The tool also unmounts the card before testing; close anything using it first.
+  </div>
+
+  <h1 id="examples">7. Examples</h1>
+
+  <h3>Fast capacity + speed test (default)</h3>
+  <pre><code>sudo ./sdtest.py disk6</code></pre>
+  <p>Probes the real capacity in seconds and reports REAL vs advertised plus write/read
+  speed. The recommended first check for any new or suspect card.</p>
+
+  <h3>Exhaustive every-byte verification</h3>
+  <pre><code>sudo ./sdtest.py disk6 --full</code></pre>
+  <p>Writes and verifies the entire card. Use for a card you intend to trust with important
+  data; expect it to take a while (tens of minutes on a large card).</p>
+
+  <h3>Non-interactive (scripted)</h3>
+  <pre><code>sudo ./sdtest.py /dev/disk6 --yes</code></pre>
+
+  <h3>Reformat after testing</h3>
+  <p>The card holds raw test data and has no filesystem after a run. For an SDXC card
+  (over&nbsp;32&nbsp;GB), exFAT is the standard:</p>
+  <pre><code>sudo diskutil eraseDisk ExFAT SDCARD MBRFormat disk6</code></pre>
+
+  <h1 id="safety">8. Safety model</h1>
+  <p>Because the tool overwrites whole disks, it applies several guards before writing:</p>
+  <ul>
+    <li><strong>Removable check.</strong> Via <code>diskutil</code>, the target must look
+      like a card — a Secure&nbsp;Digital bus, or a removable / ejectable flag. (The built-in
+      Mac SD reader reports as "internal", which the tool accounts for.)</li>
+    <li><strong>Whole-disk only.</strong> Partitions (e.g. <code>disk6s1</code>) are rejected;
+      you must pass the whole disk.</li>
+    <li><strong>System protection.</strong> <code>disk0</code> and whatever disk backs the
+      root filesystem <code>/</code> are refused outright.</li>
+    <li><strong>Explicit confirmation.</strong> You must type <code>ERASE diskN</code>
+      (unless <code>--yes</code> is given) after reviewing the displayed card details.</li>
+    <li><strong>Graceful failure.</strong> A device timeout or I/O error is reported as a
+      capacity/health result, not an unhandled crash.</li>
+  </ul>
+
+  <div class="warn">
+    <strong>Verify the identifier.</strong> Disk numbers can change between insertions.
+    Always confirm with <code>diskutil list</code> that the identifier is the card you
+    intend to erase before running.
+  </div>
+
+  <h1 id="requirements">9. Requirements &amp; notes</h1>
+  <ul>
+    <li><strong>Platform:</strong> macOS (uses <code>diskutil</code> and the
+      <code>/dev/rdiskN</code> raw device).</li>
+    <li><strong>Runtime:</strong> Python&nbsp;3, standard library only — no packages to
+      install.</li>
+    <li><strong>Privileges:</strong> must be run as root (<code>sudo</code>).</li>
+    <li><strong>Capacity precision:</strong> the fast probe pins real capacity to one
+      4&nbsp;MiB block; wrap/aliasing fakes are flagged as unsafe rather than given an exact
+      size.</li>
+    <li><strong>After testing:</strong> the card contains test data and no filesystem —
+      reformat before use.</li>
+    <li><strong>Tests:</strong> a companion <code>test_sdtest.py</code> validates the
+      detection engine (genuine, discard, wrap, dead, chunked I/O, nonce isolation) against
+      a simulated disk, with no hardware required.</li>
+  </ul>
+
+</div>
+</body>
+</html>
